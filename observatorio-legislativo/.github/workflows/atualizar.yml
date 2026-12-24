@@ -1,0 +1,57 @@
+name: Atualizar Dados Legislativos
+
+on:
+  # Roda automaticamente todo dia às 06:00 UTC (03:00 horário de Brasília)
+  schedule:
+    - cron: "0 6 * * *"
+  # Permite rodar manualmente clicando em "Run workflow" na aba Actions
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restaurar cache do SQLite (evita reclassificar PLs já processados)
+        uses: actions/cache@v4
+        with:
+          path: dados_legislativo/legislativo.db
+          key: legislativo-db-${{ github.run_id }}
+          restore-keys: |
+            legislativo-db-
+
+      - name: Instalar dependências
+        run: |
+          pip install --upgrade pip
+          pip install requests pandas google-genai python-dotenv
+
+      - name: Executar pipeline de coleta e classificação
+        env:
+          USAR_LLM: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LLM_MODELO: "gemini-3.5-flash-lite"
+          LLM_LIMITE: "200"
+        run: python pipeline_completo.py
+
+      - name: Salvar site/dados.json se houver atualização
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/dados.json
+          if git diff --staged --quiet; then
+            echo "Nenhuma alteração em site/dados.json."
+          else
+            git commit -m "Atualiza dados legislativos automaticamente"
+            git push
+          fi
