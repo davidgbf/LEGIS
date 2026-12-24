@@ -26,7 +26,7 @@ jobs:
       - name: Restaurar cache do SQLite (evita reclassificar PLs já processados)
         uses: actions/cache@v4
         with:
-          path: dados_legislativo/legislativo.db
+          path: observatorio-legislativo/dados_legislativo/legislativo.db  # <-- ajustado
           key: legislativo-db-${{ github.run_id }}
           restore-keys: |
             legislativo-db-
@@ -37,6 +37,7 @@ jobs:
           pip install requests pandas google-genai python-dotenv
 
       - name: Executar pipeline de coleta e classificação
+        working-directory: observatorio-legislativo  # <-- adicionado
         env:
           USAR_LLM: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -48,6 +49,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add observatorio-legislativo/site/dados.json  # <-- ajustado
           git add site/dados.json
           if git diff --staged --quiet; then
             echo "Nenhuma alteração em site/dados.json."
