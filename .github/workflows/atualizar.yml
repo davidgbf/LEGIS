@@ -1,10 +1,8 @@
 name: Atualizar Dados Legislativos
 
 on:
-  # Roda automaticamente todo dia às 06:00 UTC (03:00 horário de Brasília)
   schedule:
     - cron: "0 6 * * *"
-  # Permite rodar manualmente clicando em "Run workflow" na aba Actions
   workflow_dispatch:
 
 permissions:
@@ -16,17 +14,17 @@ jobs:
 
     steps:
       - name: Baixar repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configurar Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - name: Restaurar cache do SQLite (evita reclassificar PLs já processados)
-        uses: actions/cache@v4
+      - name: Restaurar cache do SQLite
+        uses: actions/cache@v6
         with:
-          path: observatorio-legislativo/dados_legislativo/legislativo.db  # <-- ajustado
+          path: observatorio-legislativo/dados_legislativo/legislativo.db
           key: legislativo-db-${{ github.run_id }}
           restore-keys: |
             legislativo-db-
@@ -37,7 +35,7 @@ jobs:
           pip install requests pandas google-genai python-dotenv
 
       - name: Executar pipeline de coleta e classificação
-        working-directory: observatorio-legislativo  # <-- adicionado
+        working-directory: observatorio-legislativo
         env:
           USAR_LLM: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -49,11 +47,22 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add observatorio-legislativo/site/dados.json  # <-- ajustado
-          git add site/dados.json
+
+          # Detecta automaticamente onde o dados.json foi gerado
+          if [ -f "site/dados.json" ]; then
+            ARQUIVO="site/dados.json"
+          elif [ -f "observatorio-legislativo/site/dados.json" ]; then
+            ARQUIVO="observatorio-legislativo/site/dados.json"
+          else
+            echo "Erro: site/dados.json não foi encontrado em nenhum caminho."
+            exit 1
+          fi
+
+          git add "$ARQUIVO"
           if git diff --staged --quiet; then
-            echo "Nenhuma alteração em site/dados.json."
+            echo "Nenhuma alteração em $ARQUIVO."
           else
             git commit -m "Atualiza dados legislativos automaticamente"
-            git push
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push origin "HEAD:${{ github.ref_name }}"
           fi
