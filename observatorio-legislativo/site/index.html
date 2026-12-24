@@ -250,6 +250,16 @@
           <p class="hint" style="margin:0;">Para evitar distorções de amostra pequena (ex.: 1 PL aprovado = 100%), use o filtro de mínimo de PLs.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <label style="font-size:12px; color:var(--muted); font-weight:600;">Ordenar gráfico por:
+            <select id="fMetricaDep">
+              <option value="total_pls" selected>Total de PLs apresentados</option>
+              <option value="aprov_qtd">Total de PLs aprovados (virou lei)</option>
+              <option value="pls_por_dep_mes">PLs por mês em exercício</option>
+              <option value="taxa_aprovacao">Taxa de aprovação (%)</option>
+              <option value="taxa_avancado_aprov">Aprovados ou avançados (%)</option>
+              <option value="taxa_simbolico">Homenagens / simbólicos (%)</option>
+            </select>
+          </label>
           <label style="font-size:12px; color:var(--muted); font-weight:600;">Mín. PLs:
             <select id="fMinPlsDep">
               <option value="1">1+</option>
@@ -329,7 +339,7 @@
     let DATA = null;
     let charts = {};
     let sortCol = "pls_por_dep_mes", sortAsc = false;
-    let sortDepCol = "pls_por_dep_mes", sortDepAsc = false;
+    let sortDepCol = "total_pls", sortDepAsc = false;
 
     const ESTAGIO_LABELS = {
       aprovado: "Virou lei",
@@ -590,6 +600,7 @@
           uf: ufPrinc,
           espectro: classificarPartidoEspectro(partidoPrinc),
           total_pls: s.total,
+          aprov_qtd: s.aprov,
           dep_mes: dm,
           pls_por_dep_mes: dm > 0 ? s.total / dm : 0,
           taxa_aprovacao: s.total > 0 ? s.aprov / s.total * 100 : 0,
@@ -598,14 +609,17 @@
         };
       }).filter(r => r.total_pls >= minPlsDep);
 
-      const top15Deps = [...depRows]
-        .filter(r => fMetrica === "pls_por_dep_mes" ? r.dep_mes > 0 : true)
-        .sort((a, b) => b[fMetrica] - a[fMetrica])
+      const fMetricaDep = document.getElementById("fMetricaDep").value;
+      const labelMetricaDep = document.getElementById("fMetricaDep").selectedOptions[0].textContent;
+      
+     const top15Deps = [...depRows]
+        .filter(r => fMetricaDep === "pls_por_dep_mes" ? r.dep_mes > 0 : true)
+        .sort((a, b) => b[fMetricaDep] - a[fMetricaDep])
         .slice(0, 15);
-      document.getElementById("tDeputados").textContent = `Ranking por Deputado(a) — Top 15 (${labelMetrica})`;
-      desenharChart("chartDeputados", "bar", {
-        labels: top15Deps.map(d => `${d.nome} (${d.partido}/${d.uf})`),
-        datasets: [{ label: labelMetrica, data: top15Deps.map(d => Number(d[fMetrica].toFixed(2))), backgroundColor: "#0f766e", borderRadius: 5 }]
+     document.getElementById("tDeputados").textContent = `Ranking por Deputado(a) — Top 15 (${labelMetricaDep})`;
+     desenharChart("chartDeputados", "bar", {
+       labels: top15Deps.map(d => `${d.nome} (${d.partido}/${d.uf})`),
+       datasets: [{ label: labelMetricaDep, data: top15Deps.map(d => Number(d[fMetricaDep].toFixed(2))), backgroundColor: "#0f766e", borderRadius: 5 }]
       }, { indexAxis: "y", plugins: { legend: { display: false } } });
 
       const termoDep = document.getElementById("buscaDep").value.trim().toLowerCase();
@@ -687,7 +701,7 @@
       popularSelect("fTema", [...new Set(DATA.pls_tema.map(r => r[3]))].sort(), false);
       popularFiltroEspectro();
 
-      ["fAno","fEspectro","fPartido","fUF","fTema","fNatureza","fMetrica","fMinPlsDep","fLimiteDep"].forEach(id => {
+      ["fAno","fEspectro","fPartido","fUF","fTema","fNatureza","fMetrica","fMetricaDep","fMinPlsDep","fLimiteDep"].forEach(id => {
         document.getElementById(id).addEventListener("change", renderizar);
       });
       ["fModoEspectro","corteEsq","corteDir"].forEach(id => {
