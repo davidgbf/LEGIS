@@ -1,0 +1,4 @@
+.env
+dados_legislativo/
+__pycache__/
+*.pyc
