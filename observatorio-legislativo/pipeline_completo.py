@@ -133,18 +133,51 @@ def init_db(conn: sqlite3.Connection):
     conn.commit()
 
 
-def baixar_csv_camara(conjunto: str, ano: int) -> pd.DataFrame:
+def baixar_csv_camara(conjunto: str, ano: int, tentativas: int = 5) -> pd.DataFrame:
     url = f"{BASE_ARQUIVOS}/{conjunto}/csv/{conjunto}-{ano}.csv"
-    print(f"Baixando {url} ...")
-    resp = requests.get(url, timeout=90)
-    resp.raise_for_status()
-    return pd.read_csv(
-        io.BytesIO(resp.content),
-        sep=";",
-        encoding="utf-8-sig",
-        low_memory=False,
-        dtype=str,
-    )
+    raw_dir = DATA_DIR / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    destino = raw_dir / f"{conjunto}-{ano}.csv"
+    parcial = raw_dir / f"{conjunto}-{ano}.csv.part"
+
+    headers = {
+        "User-Agent": "ObservatorioLegislativo/1.0 (https://dadosabertos.camara.leg.br)",
+        "Accept-Encoding": "gzip, deflate",
+        "Connection": "close",
+    }
+
+    ultimo_erro = None
+    for tentativa in range(1, tentativas + 1):
+        try:
+            print(f"Baixando {url} (tentativa {tentativa}/{tentativas})...")
+            with requests.get(
+                url,
+                headers=headers,
+                stream=True,
+                timeout=(20, 180),
+            ) as resp:
+                resp.raise_for_status()
+                with open(parcial, "wb") as f:
+                    for chunk in resp.iter_content(chunk_size=1024 * 256):
+                        if chunk:
+                            f.write(chunk)
+            parcial.replace(destino)
+            return pd.read_csv(
+                destino,
+                sep=";",
+                encoding="utf-8-sig",
+                low_memory=False,
+                dtype=str,
+            )
+        except Exception as err:
+            ultimo_erro = err
+            if parcial.exists():
+                parcial.unlink(missing_ok=True)
+            espera = min(5 * (2 ** (tentativa - 1)), 45)
+            print(f"  Falha ao baixar {conjunto}-{ano}.csv ({err}). Nova tentativa em {espera}s...")
+            time.sleep(espera)
+
+    raise RuntimeError(f"Não foi possível baixar {url} após {tentativas} tentativas: {ultimo_erro}")
 
 
 def mapear_macrotemas(temas_lista: list[str], ementa: str) -> list[str]:
