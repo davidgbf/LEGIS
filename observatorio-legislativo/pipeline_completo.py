@@ -407,10 +407,17 @@ def calcular_exposicao_deputados_mes(conn: sqlite3.Connection, anos: list[int]) 
             [e for e in eventos if e.get("idLegislatura") == ID_LEGISLATURA and e.get("dataHora")],
             key=lambda e: e["dataHora"],
         )
+        em_exercicio = False
         for i, ev in enumerate(evs):
-            situacao = normalizar_texto(ev.get("situacao", ""))
-            if "exerc" not in situacao:
+            sit_raw = (ev.get("situacao") or "").strip()
+            # Quando 'situacao' vem vazio (ex.: registro de nome/partido no início
+            # da legislatura ou mudança de partido), mantém o estado anterior!
+            if sit_raw:
+                em_exercicio = "exerc" in normalizar_texto(sit_raw)
+
+            if not em_exercicio:
                 continue
+
             dt_ini = datetime.fromisoformat(ev["dataHora"].replace("Z", "")).date()
             if i + 1 < len(evs):
                 dt_fim = datetime.fromisoformat(evs[i + 1]["dataHora"].replace("Z", "")).date()
@@ -427,10 +434,10 @@ def calcular_exposicao_deputados_mes(conn: sqlite3.Connection, anos: list[int]) 
             for ano in anos:
                 a_ini = max(dt_ini, date(ano, 1, 1))
                 a_fim = min(dt_fim, date(ano, 12, 31))
-                if a_fim >= a_ini:
-                    dias = (a_fim - a_ini).days + 1
-                    chave = (ano, partido, uf)
-                    exposicao_dias[chave] = exposicao_dias.get(chave, 0.0) + dias
+                if a_fim > a_ini:
+                    dias = (a_fim - a_ini).days
+                    exp_part_uf[(ano, partido, uf)] = exp_part_uf.get((ano, partido, uf), 0.0) + dias
+                    exp_dep_ano[(dep_id_str, ano)] = exp_dep_ano.get((dep_id_str, ano), 0.0) + dias
 
     conn.commit()
     return {
