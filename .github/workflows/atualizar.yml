@@ -40,7 +40,7 @@ jobs:
           USAR_LLM: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           LLM_MODELO: "gemini-3.5-flash-lite"
-          LLM_LIMITE: "600"
+          LLM_LIMITE: "500"
         run: python pipeline_completo.py
 
       - name: Salvar site/dados.json se houver atualização
