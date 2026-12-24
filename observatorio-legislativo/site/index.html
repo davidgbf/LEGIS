@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Observatório Legislativo — Análise Quantitativa de PLs</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --text: #1a2433;
+      --muted: #5a6a80;
+      --border: #dce3ec;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --good: #0f766e;
+      --warn: #b45309;
+      --neutral-bar: #3b82f6;
+      --header-h: 64px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-top: var(--header-h);
+      line-height: 1.45;
+    }
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--header-h);
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 1000;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, .2);
+    }
+    .brand { display: flex; flex-direction: column; }
+    .brand strong { font-size: 16px; letter-spacing: .2px; }
+    .brand span { font-size: 11px; color: #94a3b8; }
+    nav { display: flex; gap: 14px; }
+    nav a {
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    nav a:hover { background: rgba(255,255,255,.1); color: #fff; }
+    main { max-width: 1320px; margin: 0 auto; padding: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    }
+    .filters-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    select, input[type="number"], input[type="text"] {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    button.btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    button.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .cut-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .cut-bar input { width: 64px; padding: 4px 6px; font-size: 12px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--text); }
+    .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      nav { display: none; }
+    }
+    .chart-card h3 { margin: 0 0 4px 0; font-size: 15px; }
+    .chart-card p.hint { margin: 0 0 12px 0; font-size: 12px; color: var(--muted); }
+    .chart-wrap { position: relative; height: 320px; }
+    .chart-wrap.tall { height: 380px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    th:hover { color: var(--accent); }
+    td.wrap { white-space: normal; min-width: 280px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge.aprovado { background: #ccfbf1; color: #0f766e; }
+    .badge.avancado { background: #dbeafe; color: #1d4ed8; }
+    .badge.arquivado { background: #f1f5f9; color: #475569; }
+    .badge.homenagem_ou_simbolico { background: #fef3c7; color: #92400e; }
+    .notice {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #78350f;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      display: none;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 24px 0 36px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong>Observatório Legislativo Quantitativo</strong>
+      <span id="metaHeader">Dados Abertos da Câmara dos Deputados · 57ª Legislatura</span>
+    </div>
+    <nav>
+      <a href="#filtros">Filtros</a>
+      <a href="#painel">Gráficos</a>
+      <a href="#tabela">Tabela</a>
+      <a href="#auditoria">Auditoria</a>
+      <a href="#metodologia">Metodologia</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="avisoErro" class="notice"></div>
+
+    <section id="filtros" class="card">
+      <div class="filters-grid">
+        <label class="field">Ano
+          <select id="fAno"><option value="TODOS">Todos os anos</option></select>
+        </label>
+        <label class="field">Orientação política
+          <select id="fEspectro"><option value="TODOS">Todas</option></select>
+        </label>
+        <label class="field">Partido
+          <select id="fPartido"><option value="TODOS">Todos</option></select>
+        </label>
+        <label class="field">Estado (UF)
+          <select id="fUF"><option value="TODOS">Todos</option></select>
+        </label>
+        <label class="field">Macrotema
+          <select id="fTema"><option value="TODOS">Todos os temas</option></select>
+        </label>
+        <label class="field">Natureza da ementa
+          <select id="fNatureza">
+            <option value="TODOS">Todas</option>
+            <option value="SEM_SIMBOLICO">Excluir homenagens/simbólicos</option>
+            <option value="politica_publica_ou_regulacao">Política pública / regulação</option>
+            <option value="penal_seguranca">Penal / segurança</option>
+            <option value="tributario_orcamentario">Tributário / orçamentário</option>
+            <option value="homenagem_ou_simbolico">Apenas homenagens / simbólicos</option>
+          </select>
+        </label>
+        <label class="field">Métrica do ranking
+          <select id="fMetrica">
+            <option value="pls_por_dep_mes">PLs por dep.-mês (normalizado)</option>
+            <option value="taxa_avancado_aprov">Aprovados ou avançados (%)</option>
+            <option value="taxa_aprovacao">Transformados em lei (%)</option>
+            <option value="taxa_simbolico">Homenagens / simbólicos (%)</option>
+            <option value="total_pls">Volume bruto de PLs</option>
+          </select>
+        </label>
+        <div style="display:flex; gap:8px;">
+          <button id="btnLimpar" class="btn">Limpar</button>
+        </div>
+      </div>
+
+      <div class="cut-bar">
+        <span><strong>Critério ideológico (transparência):</strong></span>
+        <select id="fModoEspectro">
+          <option value="3">3 blocos (corte numérico ajustável)</option>
+          <option value="6">6 faixas originais do survey (ABCP 2026)</option>
+        </select>
+        <span id="cortesWrap">
+          Esquerda &lt; <input type="number" id="corteEsq" step="0.1" min="1" max="5" value="3.5" />
+          &nbsp;|&nbsp; Centro até <input type="number" id="corteDir" step="0.1" min="5" max="9" value="7.0" />
+          &nbsp;|&nbsp; Direita &gt; <strong id="corteDirEcho">7.0</strong>
+        </span>
+      </div>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi"><div class="label">PLs no recorte</div><div class="value" id="kTotal">—</div><div class="sub">Autoria principal (sem dupla contagem)</div></div>
+      <div class="kpi"><div class="label">Deputados-mês ativos</div><div class="value" id="kExp">—</div><div class="sub">Soma histórica em exercício</div></div>
+      <div class="kpi"><div class="label">PLs / deputado-mês</div><div class="value" id="kNorm">—</div><div class="sub">Comparação ajustada por bancada</div></div>
+      <div class="kpi"><div class="label">Aprovados (virou lei)</div><div class="value" id="kAprov">—</div><div class="sub" id="kAprovPct">—</div></div>
+      <div class="kpi"><div class="label">Avançados (Senado/Sanção)</div><div class="value" id="kAvanc">—</div><div class="sub" id="kAvancPct">—</div></div>
+      <div class="kpi"><div class="label">Homenagens / simbólicos</div><div class="value" id="kSimb">—</div><div class="sub" id="kSimbPct">—</div></div>
+    </section>
+
+    <section id="painel" class="grid-2">
+      <div class="card chart-card">
+        <h3 id="tPartido">Comparativo por Partido</h3>
+        <p class="hint">Ordenado pela métrica selecionada. Partidos sem exposição registrada no período ficam ocultos nas taxas normalizadas.</p>
+        <div class="chart-wrap tall"><canvas id="chartPartido"></canvas></div>
+      </div>
+      <div class="card chart-card">
+        <h3>Volume × Avanço Legislativo (Dispersão)</h3>
+        <p class="hint">Eixo X: PLs por deputado-mês | Eixo Y: % aprovados ou avançados (Senado/Sanção). Permite separar volume de efetividade de tramitação.</p>
+        <div class="chart-wrap tall"><canvas id="chartScatter"></canvas></div>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card chart-card">
+        <h3>Distribuição por Macrotema</h3>
+        <p class="hint">Um mesmo PL pode tocar mais de um tema oficial (ex.: Saúde e Economia).</p>
+        <div class="chart-wrap"><canvas id="chartTema"></canvas></div>
+      </div>
+      <div class="card chart-card">
+        <h3>Distribuição por Orientação Política</h3>
+        <p class="hint">Baseada na escala 0–10 de Bolognesi, Ribeiro &amp; Codato (2026) conforme o corte selecionado acima.</p>
+        <div class="chart-wrap"><canvas id="chartEspectro"></canvas></div>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <h3>Evolução Anual por Estágio de Tramitação</h3>
+      <p class="hint">Observação natural: projetos protocolados em anos mais recentes tiveram menos tempo para tramitar até aprovação.</p>
+      <div class="chart-wrap"><canvas id="chartAno"></canvas></div>
+    </section>
+
+    <section id="tabela" class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <h3 style="margin:0;">Tabela Comparativa por Partido (clique no cabeçalho para ordenar)</h3>
+        <input type="text" id="buscaTabela" placeholder="Buscar partido ou bloco..." />
+      </div>
+      <div class="table-wrap">
+        <table id="tblPartidos">
+          <thead>
+            <tr>
+              <th data-col="partido">Partido</th>
+              <th data-col="espectro">Orientação</th>
+              <th data-col="nota">Nota (0–10)</th>
+              <th data-col="total_pls">PLs</th>
+              <th data-col="dep_mes">Dep.-mês</th>
+              <th data-col="pls_por_dep_mes">PLs/Dep.-mês</th>
+              <th data-col="taxa_aprovacao">Virou lei (%)</th>
+              <th data-col="taxa_avancado_aprov">Avançou+Lei (%)</th>
+              <th data-col="taxa_simbolico">Simbólicos (%)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="auditoria" class="card">
+      <h3 style="margin:0 0 6px 0;">Amostra Auditável de Projetos de Lei</h3>
+      <p class="hint" style="margin:0 0 12px 0; font-size:12px; color:var(--muted);">
+        Amostra filtrada (até 40 registros) com link direto para o texto oficial na Câmara dos Deputados.
+      </p>
+      <div class="table-wrap">
+        <table id="tblAmostra">
+          <thead>
+            <tr><th>Projeto</th><th>Partido / UF</th><th>Estágio</th><th>Natureza</th><th>Ementa</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="metodologia" class="card">
+      <h3 style="margin-top:0;">Metodologia, Fontes e Limitações</h3>
+      <ul style="margin:0; padding-left:18px; font-size:13px; color:#334155;">
+        <li><strong>Fonte primária:</strong> Dados Abertos da Câmara dos Deputados (arquivos anuais <code>proposicoes</code>, <code>proposicoesAutores</code>, <code>proposicoesTemas</code> e endpoint <code>/deputados/{id}/historico</code>).</li>
+        <li><strong>Autoria única:</strong> contabiliza apenas o autor principal (<code>proponente = 1</code> ou <code>ordemAssinatura = 1</code>) e preserva o partido/UF do momento da apresentação.</li>
+        <li><strong>Normalização:</strong> o denominador <em>deputados-mês</em> soma os dias efetivamente em exercício (excluindo períodos de licença ou vacância) divididos por 30,4375. Ao filtrar por um tema ou natureza específica, a exposição continua representando o tempo total de mandato da bancada filtrada.</li>
+        <li><strong>Classificação ideológica:</strong> não há atribuição subjetiva própria. Adotamos as notas médias (0–10) do survey de especialistas da ABCP publicado por Bolognesi, Ribeiro &amp; Codato (rodada 2026, DOI: <code>10.1590/SciELOPreprints.19329</code>). Como o estudo não classifica partidos no centro estrito, o painel permite alternar entre as 6 faixas originais ou 3 blocos com pontos de corte configuráveis pelo leitor.</li>
+        <li><strong>Classificação de natureza:</strong> combina regras heurísticas auditáveis (e classificação opcional por LLM com cache em SQLite). Projetos de natureza simbólica (ex.: instituição de datas comemorativas ou denominação de rodovias) podem ser isolados ou excluídos no filtro.</li>
+        <li><strong>Limitação temporal:</strong> PLs de anos mais recentes naturalmente têm menor taxa de aprovação por terem tido menos tempo de tramitação. Compare sempre dentro do mesmo ano ao avaliar aprovação.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <span id="rodapeMeta">Carregando metadados...</span>
+    </footer>
+  </main>
+
+  <script>
+    let DATA = null;
+    let charts = {};
+    let sortCol = "pls_por_dep_mes";
+    let sortAsc = false;
+
+    const ESTAGIO_LABELS = {
+      aprovado: "Virou lei",
+      avancado: "Senado / Sanção",
+      em_tramitacao: "Em tramitação",
+      arquivado: "Arquivado / Retirado"
+    };
+    const NAT_LABELS = {
+      politica_publica_ou_regulacao: "Política pública",
+      penal_seguranca: "Penal / segurança",
+      tributario_orcamentario: "Tributário / orç.",
+      homenagem_ou_simbolico: "Homenagem / simbólico",
+      administrativo_outros: "Outros"
+    };
+
+    const fmtInt = n => Number(n || 0).toLocaleString("pt-BR");
+    const fmtDec = (n, d = 2) => Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    function classificarPartidoEspectro(partido) {
+      const info = DATA.partidos_meta?.[partido];
+      if (!info) return "Não classificado";
+      if (document.getElementById("fModoEspectro").value === "6") return info.faixa_6;
+      const cEsq = parseFloat(document.getElementById("corteEsq").value) || 3.5;
+      const cDir = parseFloat(document.getElementById("corteDir").value) || 7.0;
+      if (info.nota < cEsq) return "Esquerda";
+      if (info.nota <= cDir) return "Centro";
+      return "Direita";
+    }
+
+    function popularSelect(id, itens, manterValor = true) {
+      const sel = document.getElementById(id);
+      const atual = manterValor ? sel.value : "TODOS";
+      const primeira = sel.options[0].textContent;
+      sel.innerHTML = `<option value="TODOS">${primeira}</option>`;
+      itens.forEach(v => {
+        const opt = document.createElement("option");
+        opt.value = v; opt.textContent = v;
+        sel.appendChild(opt);
+      });
+      if ([...sel.options].some(o => o.value === atual)) sel.value = atual;
+    }
+
+    function popularFiltroEspectro() {
+      const modo = document.getElementById("fModoEspectro").value;
+      document.getElementById("cortesWrap").style.display = modo === "3" ? "inline" : "none";
+      document.getElementById("corteDirEcho").textContent = parseFloat(document.getElementById("corteDir").value || 7).toFixed(1);
+      const opcoes = modo === "3"
+        ? ["Esquerda", "Centro", "Direita", "Não classificado"]
+        : ["Extrema-esquerda", "Esquerda", "Centro-esquerda", "Centro-direita", "Direita", "Extrema-direita", "Não classificado"];
+      popularSelect("fEspectro", opcoes, true);
+    }
+
+    function matchNatureza(nat, filtro) {
+      if (filtro === "TODOS") return true;
+      if (filtro === "SEM_SIMBOLICO") return nat !== "homenagem_ou_simbolico";
+      return nat === filtro;
+    }
+
+    function renderizar() {
+      if (!DATA) return;
+      const fAno = document.getElementById("fAno").value;
+      const fEsp = document.getElementById("fEspectro").value;
+      const fPart = document.getElementById("fPartido").value;
+      const fUF = document.getElementById("fUF").value;
+      const fTema = document.getElementById("fTema").value;
+      const fNat = document.getElementById("fNatureza").value;
+      const fMetrica = document.getElementById("fMetrica").value;
+
+      // Usa pls_base quando tema=TODOS (zero dupla contagem); caso contrário filtra pls_tema
+      const linhasFonte = fTema === "TODOS"
+        ? DATA.pls_base.map(([ano, partido, uf, estagio, natureza, qtd]) => ({ ano, partido, uf, estagio, natureza, qtd }))
+        : DATA.pls_tema
+            .filter(r => r[3] === fTema)
+            .map(([ano, partido, uf, _tema, estagio, natureza, qtd]) => ({ ano, partido, uf, estagio, natureza, qtd }));
+
+      const filtrados = linhasFonte.filter(r => {
+        if (fAno !== "TODOS" && String(r.ano) !== fAno) return false;
+        if (fPart !== "TODOS" && r.partido !== fPart) return false;
+        if (fUF !== "TODOS" && r.uf !== fUF) return false;
+        if (fEsp !== "TODOS" && classificarPartidoEspectro(r.partido) !== fEsp) return false;
+        if (!matchNatureza(r.natureza, fNat)) return false;
+        return true;
+      });
+
+      // Exposição (deputados-mês) alinhada aos filtros de Ano / Partido / UF / Orientação
+      const expPorPartido = {};
+      let expTotal = 0;
+      for (const [chave, val] of Object.entries(DATA.exposicao_dep_mes || {})) {
+        const [ano, partido, uf] = chave.split("|");
+        if (fAno !== "TODOS" && ano !== fAno) continue;
+        if (fPart !== "TODOS" && partido !== fPart) continue;
+        if (fUF !== "TODOS" && uf !== fUF) continue;
+        if (fEsp !== "TODOS" && classificarPartidoEspectro(partido) !== fEsp) continue;
+        expPorPartido[partido] = (expPorPartido[partido] || 0) + val;
+        expTotal += val;
+      }
+
+      // KPIs e agregação por partido / ano / espectro
+      let total = 0, aprov = 0, avanc = 0, simb = 0;
+      const byPartido = {};
+      const byAno = {};
+      const byEsp = {};
+
+      for (const r of filtrados) {
+        total += r.qtd;
+        if (r.estagio === "aprovado") aprov += r.qtd;
+        if (r.estagio === "avancado") avanc += r.qtd;
+        if (r.natureza === "homenagem_ou_simbolico") simb += r.qtd;
+
+        if (!byPartido[r.partido]) byPartido[r.partido] = { total: 0, aprov: 0, avanc: 0, simb: 0 };
+        byPartido[r.partido].total += r.qtd;
+        if (r.estagio === "aprovado") byPartido[r.partido].aprov += r.qtd;
+        if (r.estagio === "avancado") byPartido[r.partido].avanc += r.qtd;
+        if (r.natureza === "homenagem_ou_simbolico") byPartido[r.partido].simb += r.qtd;
+
+        if (!byAno[r.ano]) byAno[r.ano] = { aprovado: 0, avancado: 0, em_tramitacao: 0, arquivado: 0 };
+        byAno[r.ano][r.estagio] = (byAno[r.ano][r.estagio] || 0) + r.qtd;
+
+        const esp = classificarPartidoEspectro(r.partido);
+        byEsp[esp] = (byEsp[esp] || 0) + r.qtd;
+      }
+
+      document.getElementById("kTotal").textContent = fmtInt(total);
+      document.getElementById("kExp").textContent = fmtDec(expTotal, 0);
+      document.getElementById("kNorm").textContent = expTotal > 0 ? fmtDec(total / expTotal, 2) : "—";
+      document.getElementById("kAprov").textContent = fmtInt(aprov);
+      document.getElementById("kAprovPct").textContent = total > 0 ? `${fmtDec(aprov / total * 100, 1)}% do recorte` : "—";
+      document.getElementById("kAvanc").textContent = fmtInt(avanc);
+      document.getElementById("kAvancPct").textContent = total > 0 ? `${fmtDec(avanc / total * 100, 1)}% do recorte` : "—";
+      document.getElementById("kSimb").textContent = fmtInt(simb);
+      document.getElementById("kSimbPct").textContent = total > 0 ? `${fmtDec(simb / total * 100, 1)}% do recorte` : "—";
+
+      // Monta linhas da tabela de partidos
+      let rows = Object.entries(byPartido).map(([partido, s]) => {
+        const dm = expPorPartido[partido] || 0;
+        const nota = DATA.partidos_meta?.[partido]?.nota ?? null;
+        return {
+          partido,
+          espectro: classificarPartidoEspectro(partido),
+          nota,
+          total_pls: s.total,
+          dep_mes: dm,
+          pls_por_dep_mes: dm > 0 ? s.total / dm : 0,
+          taxa_aprovacao: s.total > 0 ? s.aprov / s.total * 100 : 0,
+          taxa_avancado_aprov: s.total > 0 ? (s.aprov + s.avanc) / s.total * 100 : 0,
+          taxa_simbolico: s.total > 0 ? s.simb / s.total * 100 : 0,
+        };
+      });
+
+      // Gráfico de barras por partido (Top 20)
+      const rankRows = [...rows]
+        .filter(r => fMetrica === "pls_por_dep_mes" ? r.dep_mes > 0 : r.total_pls >= 1)
+        .sort((a, b) => b[fMetrica] - a[fMetrica])
+        .slice(0, 20);
+
+      const labelMetrica = document.getElementById("fMetrica").selectedOptions[0].textContent;
+      document.getElementById("tPartido").textContent = `Comparativo por Partido — ${labelMetrica}`;
+
+      desenharChart("chartPartido", "bar", {
+        labels: rankRows.map(r => r.partido),
+        datasets: [{
+          label: labelMetrica,
+          data: rankRows.map(r => Number(r[fMetrica].toFixed(2))),
+          backgroundColor: "#2563eb",
+          borderRadius: 5,
+        }]
+      }, { indexAxis: "y", plugins: { legend: { display: false } } });
+
+      // Dispersão Volume vs Avanço+Lei
+      const scatterPts = rows
+        .filter(r => r.dep_mes > 0 && r.total_pls >= 5)
+        .map(r => ({
+          x: Number(r.pls_por_dep_mes.toFixed(2)),
+          y: Number(r.taxa_avancado_aprov.toFixed(2)),
+          label: `${r.partido} (${r.total_pls} PLs)`
+        }));
+
+      desenharChart("chartScatter", "scatter", {
+        datasets: [{
+          label: "Partidos (≥ 5 PLs)",
+          data: scatterPts,
+          backgroundColor: "rgba(15, 118, 110, 0.75)",
+          pointRadius: 7,
+        }]
+      }, {
+        scales: {
+          x: { title: { display: true, text: "PLs por deputado-mês" } },
+          y: { title: { display: true, text: "Aprovados ou avançados (%)" } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.raw.label}: ${ctx.raw.x} PLs/dep-mês | ${ctx.raw.y}% avançados/lei`
+            }
+          }
+        }
+      });
+
+      // Macrotemas (sempre calculado a partir de pls_tema respeitando os demais filtros)
+      const byTema = {};
+      for (const [ano, partido, uf, tema, _est, nat, qtd] of DATA.pls_tema) {
+        if (fAno !== "TODOS" && String(ano) !== fAno) continue;
+        if (fPart !== "TODOS" && partido !== fPart) continue;
+        if (fUF !== "TODOS" && uf !== fUF) continue;
+        if (fEsp !== "TODOS" && classificarPartidoEspectro(partido) !== fEsp) continue;
+        if (!matchNatureza(nat, fNat)) continue;
+        byTema[tema] = (byTema[tema] || 0) + qtd;
+      }
+      const temasOrd = Object.entries(byTema).sort((a, b) => b[1] - a[1]);
+      desenharChart("chartTema", "bar", {
+        labels: temasOrd.map(t => t[0]),
+        datasets: [{ label: "PLs", data: temasOrd.map(t => t[1]), backgroundColor: "#475569", borderRadius: 5 }]
+      }, { indexAxis: "y", plugins: { legend: { display: false } } });
+
+      // Orientação política
+      const espOrd = Object.entries(byEsp).sort((a, b) => b[1] - a[1]);
+      desenharChart("chartEspectro", "doughnut", {
+        labels: espOrd.map(e => e[0]),
+        datasets: [{
+          data: espOrd.map(e => e[1]),
+          backgroundColor: ["#0f766e", "#2563eb", "#64748b", "#d97706", "#7c3aed", "#0891b2", "#cbd5e1"]
+        }]
+      }, { plugins: { legend: { position: "right" } } });
+
+      // Evolução anual
+      const anosOrd = Object.keys(byAno).sort();
+      desenharChart("chartAno", "bar", {
+        labels: anosOrd,
+        datasets: [
+          { label: "Virou lei", data: anosOrd.map(a => byAno[a].aprovado || 0), backgroundColor: "#0f766e" },
+          { label: "Senado / Sanção", data: anosOrd.map(a => byAno[a].avancado || 0), backgroundColor: "#2563eb" },
+          { label: "Em tramitação", data: anosOrd.map(a => byAno[a].em_tramitacao || 0), backgroundColor: "#94a3b8" },
+          { label: "Arquivado / Retirado", data: anosOrd.map(a => byAno[a].arquivado || 0), backgroundColor: "#cbd5e1" },
+        ]
+      }, { scales: { x: { stacked: true }, y: { stacked: true } } });
+
+      // Tabela comparativa
+      const termo = document.getElementById("buscaTabela").value.trim().toLowerCase();
+      if (termo) rows = rows.filter(r => r.partido.toLowerCase().includes(termo) || r.espectro.toLowerCase().includes(termo));
+      rows.sort((a, b) => {
+        const va = a[sortCol] ?? -1, vb = b[sortCol] ?? -1;
+        if (typeof va === "string") return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+      document.querySelector("#tblPartidos tbody").innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${r.partido}</strong></td>
+          <td>${r.espectro}</td>
+          <td>${r.nota !== null ? fmtDec(r.nota, 2) : "—"}</td>
+          <td>${fmtInt(r.total_pls)}</td>
+          <td>${fmtDec(r.dep_mes, 1)}</td>
+          <td><strong>${r.dep_mes > 0 ? fmtDec(r.pls_por_dep_mes, 2) : "—"}</strong></td>
+          <td>${fmtDec(r.taxa_aprovacao, 1)}%</td>
+          <td>${fmtDec(r.taxa_avancado_aprov, 1)}%</td>
+          <td>${fmtDec(r.taxa_simbolico, 1)}%</td>
+        </tr>
+      `).join("");
+
+      // Amostra auditável
+      const amostra = (DATA.amostra_pls || []).filter(p => {
+        if (fAno !== "TODOS" && String(p.ano) !== fAno) return false;
+        if (fPart !== "TODOS" && p.partido !== fPart) return false;
+        if (fUF !== "TODOS" && p.uf !== fUF) return false;
+        if (fTema !== "TODOS" && !p.temas.includes(fTema)) return false;
+        if (fEsp !== "TODOS" && classificarPartidoEspectro(p.partido) !== fEsp) return false;
+        if (!matchNatureza(p.natureza, fNat)) return false;
+        return true;
+      }).slice(0, 40);
+
+      document.querySelector("#tblAmostra tbody").innerHTML = amostra.map(p => `
+        <tr>
+          <td><a href="${p.url}" target="_blank" rel="noopener"><strong>${p.numero}</strong></a></td>
+          <td>${p.partido}/${p.uf}</td>
+          <td><span class="badge ${p.estagio}">${ESTAGIO_LABELS[p.estagio] || p.estagio}</span></td>
+          <td><span class="badge ${p.natureza}">${NAT_LABELS[p.natureza] || p.natureza}</span></td>
+          <td class="wrap">${p.ementa}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" style="color:var(--muted);">Nenhum item da amostra neste recorte.</td></tr>`;
+    }
+
+    function desenharChart(canvasId, type, data, extraOptions = {}) {
+      if (charts[canvasId]) charts[canvasId].destroy();
+      const ctx = document.getElementById(canvasId).getContext("2d");
+      charts[canvasId] = new Chart(ctx, {
+        type,
+        data,
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          ...extraOptions,
+        }
+      });
+    }
+
+    async function iniciar() {
+      try {
+        const resp = await fetch("./dados.json", { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        DATA = await resp.json();
+      } catch (e) {
+        const aviso = document.getElementById("avisoErro");
+        aviso.style.display = "block";
+        aviso.innerHTML = `<strong>Arquivo <code>dados.json</code> ainda não encontrado.</strong> Execute <code>python pipeline_completo.py</code> para gerar <code>site/dados.json</code> com os dados oficiais da Câmara e sirva a pasta <code>site/</code> localmente (ex.: <code>python -m http.server</code>) ou publique no Cloudflare Pages.`;
+        return;
+      }
+
+      document.getElementById("metaHeader").textContent =
+        `${DATA.meta.legislatura}ª Legislatura · ${fmtInt(DATA.meta.total_pls)} PLs · Atualizado em ${DATA.meta.atualizado_em}`;
+      document.getElementById("rodapeMeta").textContent =
+        `Fonte: Dados Abertos da Câmara dos Deputados | Classificação: ${DATA.meta.classificacao_modo} | Escala ideológica: ${DATA.meta.espectro_meta.fonte}`;
+
+      popularSelect("fAno", DATA.meta.anos.map(String), false);
+      popularSelect("fPartido", [...new Set(DATA.pls_base.map(r => r[1]))].sort(), false);
+      popularSelect("fUF", [...new Set(DATA.pls_base.map(r => r[2]))].sort(), false);
+      popularSelect("fTema", [...new Set(DATA.pls_tema.map(r => r[3]))].sort(), false);
+      popularFiltroEspectro();
+
+      ["fAno","fEspectro","fPartido","fUF","fTema","fNatureza","fMetrica"].forEach(id => {
+        document.getElementById(id).addEventListener("change", renderizar);
+      });
+      ["fModoEspectro","corteEsq","corteDir"].forEach(id => {
+        document.getElementById(id).addEventListener("change", () => {
+          popularFiltroEspectro();
+          renderizar();
+        });
+      });
+      document.getElementById("buscaTabela").addEventListener("input", renderizar);
+      document.getElementById("btnLimpar").addEventListener("click", () => {
+        ["fAno","fEspectro","fPartido","fUF","fTema","fNatureza"].forEach(id => document.getElementById(id).value = "TODOS");
+        document.getElementById("buscaTabela").value = "";
+        renderizar();
+      });
+      document.querySelectorAll("#tblPartidos th").forEach(th => {
+        th.addEventListener("click", () => {
+          const col = th.dataset.col;
+          if (sortCol === col) sortAsc = !sortAsc;
+          else { sortCol = col; sortAsc = col === "partido" || col === "espectro"; }
+          renderizar();
+        });
+      });
+
+      renderizar();
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>
