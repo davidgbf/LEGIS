@@ -63,6 +63,7 @@ jobs:
             echo "Nenhuma alteração em $ARQUIVO."
           else
             git commit -m "Atualiza dados legislativos automaticamente"
-            git pull --rebase origin "${{ github.ref_name }}"
+            git status --short
+            git pull --rebase --autostash origin "${{ github.ref_name }}"
             git push origin "HEAD:${{ github.ref_name }}"
           fi
